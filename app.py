@@ -51,15 +51,19 @@ usd_twd_drop = st.sidebar.slider("台幣升值 / 美元貶值 (%)", min_value=0,
 # 複製一份資料進行壓力運算
 df_stressed = df_latest.copy()
 
-# 【演算法升級】針對動態標籤進行匯率與市值精準打擊
+
+# 👇 關鍵修復：強制將欄位轉為「浮點數(小數)」，打破整數相乘的型別限制
+df_stressed['value_twd'] = df_stressed['value_twd'].astype(float)
+
+# 針對不同資產套用匯率與市值打擊
 for index, row in df_stressed.iterrows():
     asset_name = str(row['asset_class'])
     if '美股' in asset_name:
-        # 承受股價下跌與匯兌雙重損失
-        df_stressed.at[index, 'value_twd'] *= (1 - vti_drop/100) * (1 - usd_twd_drop/100)
+        # 承受股價下跌與匯兌雙重損失 (展開寫法，確保型別安全)
+        df_stressed.at[index, 'value_twd'] = float(row['value_twd']) * (1 - vti_drop/100) * (1 - usd_twd_drop/100)
     elif any(keyword in asset_name for keyword in ['美金', '美元', '美國']):
-        # 美元防禦資產僅承受匯兌損失
-        df_stressed.at[index, 'value_twd'] *= (1 - usd_twd_drop/100)
+        # 美元防禦資產僅承受匯兌損失 (展開寫法，確保型別安全)
+        df_stressed.at[index, 'value_twd'] = float(row['value_twd']) * (1 - usd_twd_drop/100)
 
 total_assets = df_stressed['value_twd'].sum()
 defense_assets = df_stressed[df_stressed['type'] == 'Defense']['value_twd'].sum()
