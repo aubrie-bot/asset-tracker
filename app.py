@@ -15,7 +15,7 @@ st.title("🛡️ 宏觀資產負債矩陣 (Macro Balance Sheet)")
 
 # 2. 雲端資料庫連線 (Data Layer)
 # 把剛才複製的 Google Sheets CSV 網址貼在下方的引號內
-SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1v...你的專屬網址.../pub?output=csv"
+SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/YOUR_SHEET_ID/pub?output=csv"
 
 @st.cache_data(ttl=60) # 快取 60 秒，避免頻繁抓取
 def load_data_from_cloud():
