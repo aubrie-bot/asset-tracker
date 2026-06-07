@@ -48,29 +48,34 @@ st.sidebar.markdown("請設定極端宏觀變數，測試資產韌性：")
 vti_drop = st.sidebar.slider("美股板塊 回撤幅度 (%)", min_value=0, max_value=60, value=0, step=5)
 usd_twd_drop = st.sidebar.slider("台幣升值 / 美元貶值 (%)", min_value=0, max_value=15, value=0, step=1)
 
+# 計算原始（未受壓）總資產，用以計算風險指標
+baseline_total_assets = float(df_latest['value_twd'].sum())
+
 # 複製一份資料進行壓力運算
 df_stressed = df_latest.copy()
 
-
-# 👇 關鍵修復：強制將欄位轉為「浮點數(小數)」，打破整數相乘的型別限制
+# 強制將欄位轉為「浮點數(小數)」，打破整數相乘的型別限制
 df_stressed['value_twd'] = df_stressed['value_twd'].astype(float)
 
 # 針對不同資產套用匯率與市值打擊
 for index, row in df_stressed.iterrows():
     asset_name = str(row['asset_class'])
     if '美股' in asset_name:
-        # 承受股價下跌與匯兌雙重損失 (展開寫法，確保型別安全)
         df_stressed.at[index, 'value_twd'] = float(row['value_twd']) * (1 - vti_drop/100) * (1 - usd_twd_drop/100)
     elif any(keyword in asset_name for keyword in ['美金', '美元', '美國']):
-        # 美元防禦資產僅承受匯兌損失 (展開寫法，確保型別安全)
         df_stressed.at[index, 'value_twd'] = float(row['value_twd']) * (1 - usd_twd_drop/100)
 
-total_assets = df_stressed['value_twd'].sum()
-defense_assets = df_stressed[df_stressed['type'] == 'Defense']['value_twd'].sum()
-offense_assets = df_stressed[df_stressed['type'] == 'Offense']['value_twd'].sum()
+# 壓力測試後指標計算
+total_assets = float(df_stressed['value_twd'].sum())
+defense_assets = float(df_stressed[df_stressed['type'] == 'Defense']['value_twd'].sum())
+offense_assets = float(df_stressed[df_stressed['type'] == 'Offense']['value_twd'].sum())
 
-defense_ratio = defense_assets / total_assets if total_assets > 0 else 0
-offense_ratio = offense_assets / total_assets if total_assets > 0 else 0
+defense_ratio = defense_assets / total_assets if total_assets > 0 else 0.0
+offense_ratio = offense_assets / total_assets if total_assets > 0 else 0.0
+
+# 🌟 新增動態壓力核心指標
+stress_drawdown_val = total_assets - baseline_total_assets  # 壓力回撤絕對金額（負值或零）
+stress_drawdown_pct = (stress_drawdown_val / baseline_total_assets * 100) if baseline_total_assets > 0 else 0.0
 
 # ==========================================
 # 4. 新增功能：期間動能與外匯曝險分析
@@ -78,28 +83,35 @@ offense_ratio = offense_assets / total_assets if total_assets > 0 else 0
 st.markdown("### 📊 核心戰略儀表板")
 
 # 計算外匯曝險 (找出所有含美國/美元/美股的資產)
-usd_exposure_val = df_latest[df_latest['asset_class'].str.contains('美', na=False)]['value_twd'].sum()
-usd_exposure_ratio = usd_exposure_val / df_latest['value_twd'].sum() if df_latest['value_twd'].sum() > 0 else 0
+usd_exposure_val = float(df_latest[df_latest['asset_class'].str.contains('美', na=False)]['value_twd'].sum())
+usd_exposure_ratio = usd_exposure_val / baseline_total_assets if baseline_total_assets > 0 else 0.0
 
 # 計算月度/期間損益對比
 dates = sorted(df_hist['date'].unique())
-delta_val = 0
-delta_pct = 0
+delta_val = 0.0
+delta_pct = 0.0
 prev_date_str = "無"
 
 if len(dates) >= 2:
     prev_date_str = dates[-2] # 取得上一次紀錄的日期
     df_prev = df_hist[df_hist['date'] == prev_date_str]
-    prev_total = df_prev['value_twd'].sum()
-    current_total = df_latest['value_twd'].sum()
+    prev_total = float(df_prev['value_twd'].sum())
+    current_total = baseline_total_assets
     delta_val = current_total - prev_total
-    delta_pct = (delta_val / prev_total) * 100 if prev_total > 0 else 0
+    delta_pct = (delta_val / prev_total) * 100 if prev_total > 0 else 0.0
 
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("總資產淨值 (TWD)", f"${total_assets:,.0f}", f"{latest_date_str} 最新基準")
-col2.metric(f"較前次紀錄 ({prev_date_str})", f"${delta_val:,.0f}", f"{delta_pct:+.2f}% 期間報酬")
-col3.metric("防禦 / 進攻 佔比", f"{defense_ratio*100:.1f}% / {offense_ratio*100:.1f}%")
-col4.metric("美元資產曝險佔比", f"{usd_exposure_ratio*100:.1f}%", "匯率波動敏感區", delta_color="off")
+# 🌟 調整 UI 佈局：改為 3x2 雙排指標矩陣，極大化可視性與邏輯分層
+st.markdown("#### **【第一層：歷史與現況基準】**")
+row1_col1, row1_col2, row1_col3 = st.columns(3)
+row1_col1.metric("基準總資產淨值 (TWD)", f"${baseline_total_assets:,.0f}", f"{latest_date_str} 最新基準")
+row1_col2.metric(f"較前次紀錄 ({prev_date_str})", f"${delta_val:,.0f}", f"{delta_pct:+.2f}% 期間報酬")
+row1_col3.metric("美元資產曝險總額", f"${usd_exposure_val:,.0f}", f"總體佔比 {usd_exposure_ratio*100:.1f}%")
+
+st.markdown("#### **【第二層：動態壓力模擬推演】**")
+row2_col1, row2_col2, row2_col3 = st.columns(3)
+row2_col1.metric("受壓後資產預估 (TWD)", f"${total_assets:,.0f}", "極端市況模擬值")
+row2_col2.metric("模擬壓力市值回撤", f"${stress_drawdown_val:,.0f}", f"{stress_drawdown_pct:.2f}% 預估損益", delta_color="inverse")
+row2_col3.metric("受壓後 防禦 / 進攻 佔比", f"{defense_ratio*100:.1f}% / {offense_ratio*100:.1f}%", "動態權重轉移")
 
 st.markdown("---")
 
@@ -145,10 +157,10 @@ col_l1, col_l2 = st.columns(2)
 with col_l1:
     # 抓取防禦資產中的流動現金 (自動辨識名稱包含 '現金')
     liquid_cash_df = df_stressed[df_stressed['asset_class'].str.contains('現金', na=False)]
-    liquid_cash = liquid_cash_df['value_twd'].sum()
+    liquid_cash = float(liquid_cash_df['value_twd'].sum())
 
     monthly_burn_rate = st.number_input("設定每月定期定額扣款金額 (TWD)", value=55555, step=1000)
-    runway_months = liquid_cash / monthly_burn_rate if monthly_burn_rate > 0 else 0
+    runway_months = liquid_cash / monthly_burn_rate if monthly_burn_rate > 0 else 0.0
 
     st.metric("可用高流動資金 (各幣別現金總和)", f"${liquid_cash:,.0f}", f"可支撐 {runway_months:.1f} 個月建倉")
 
