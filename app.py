@@ -13,7 +13,7 @@ if password != "change-me":
     st.stop() 
 
 st.title("🛡️ 羅馬帝國：全自動對帳單資產中心")
-st.markdown("所有數據皆即時運算，確保隱私。")
+st.markdown("本系統已完全中斷外部雲端連線，所有數據皆在本地端即時運算，確保絕對隱私。")
 
 # ==========================================
 # 2. 輔助數據清洗函式
@@ -67,7 +67,7 @@ tw_stock_current, us_stock_current = 0.0, 0.0
 df_combined_micro = pd.DataFrame()
 
 # ==========================================
-# 5. 在 Micro 分頁中執行對帳單解析 (讓 UI 更直覺)
+# 5. 在 Micro 分頁中執行對帳單解析
 # ==========================================
 with tab_micro:
     st.markdown("### 📥 第一步：匯入原始對帳單檔案")
@@ -171,7 +171,6 @@ with tab_macro:
     
     col_m_chart1, col_m_chart2 = st.columns([1.2, 1])
     with col_m_chart1:
-        # 🛡️ 已修復畫圖指令，確保括號與方法完整，不會再印出亂碼
         fig_macro_pie = px.pie(
             df_macro_stressed, values='current_val', names='asset_class',
             title="全資產板塊分布（支持左側大盤/匯率滑桿即時連動）",
@@ -192,4 +191,41 @@ with tab_macro:
         monthly_burn = 55555
         runway = cash_twd_total / monthly_burn if monthly_burn > 0 else 0
         st.markdown("---")
-        st.info(f"**⏳ 流動性跑道動態評估：**\n當前可用總現金共 **${cash_twd_total:,.0f}** 元，可
+        # 🛡️ 核心修復點：使用三引號 """...""" 包裝多行格式，徹底消除 SyntaxError
+        st.info(f"""**⏳ 流動性跑道動態評估：**
+當前可用總現金共 **${cash_twd_total:,.0f}** 元，可完全支撐美股建倉計畫高達 **{runway:.1f} 個月**。""")
+
+# ==========================================
+# 7. 在 Micro 分頁中繪製底層火力矩陣
+# ==========================================
+with tab_micro:
+    if df_combined_micro.empty:
+        st.info("👆 請在上方拖曳上傳『台股』或『美股複委託』對帳單，系統將自動解析底層持股與損益。")
+    else:
+        st.markdown("---")
+        st.markdown("### 🗺️ 持倉火力分布矩陣 (Treemap)")
+        
+        df_combined_micro['未實現損益(TWD)'] = df_combined_micro['現值(TWD)'] - df_combined_micro['成本(TWD)']
+        
+        fig_tree = px.treemap(
+            df_combined_micro, 
+            path=[px.Constant("全證券持倉總量"), '市場', '標的名稱'], 
+            values='現值(TWD)',
+            color='報酬率(%)',
+            color_continuous_scale=px.colors.diverging.RdYlGn,
+            color_continuous_midpoint=0,
+            title="區塊面積大小代表『台幣現值』，紅綠顏色代表『個股未實現報酬率』"
+        )
+        fig_tree.update_traces(textinfo="label+value+percent parent")
+        st.plotly_chart(fig_tree, use_container_width=True)
+        
+        st.markdown("### 📋 券商合併數據清單")
+        st.dataframe(
+            df_combined_micro.style.format({
+                '現值(TWD)': '{:,.0f}', 
+                '成本(TWD)': '{:,.0f}', 
+                '未實現損益(TWD)': '{:,.0f}',
+                '報酬率(%)': '{:+.2f}%'
+            }), 
+            use_container_width=True
+        )
