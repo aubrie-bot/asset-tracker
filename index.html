@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roman Empire: Family Asset Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+  :root{--bg:#f6f7fb;--panel:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--def:#4D96FF;--off:#FF6B6B;--accent:#1e3a8a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink)}
+  .layout{display:grid;grid-template-columns:320px 1fr;min-height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:20px;overflow-y:auto;max-height:100vh;position:sticky;top:0}
+  main{padding:28px 36px;min-width:0}
+  h1{font-size:1.7rem;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  h2{font-size:1.05rem;margin:18px 0 10px}
+  h3{font-size:1rem;margin:0 0 10px}
+  label{display:block;font-size:.82rem;color:var(--muted);margin:10px 0 4px}
+  input[type=number]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:.92rem}
+  input[type=range]{width:100%}
+  details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:12px 0}
+  summary{cursor:pointer;font-weight:600;font-size:.9rem}
+  .rangeval{float:right;font-weight:700;color:var(--ink)}
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:8px 0 20px}
+  .tab{border:0;background:none;padding:10px 14px;font-size:.95rem;cursor:pointer;border-bottom:3px solid transparent;color:var(--muted)}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .kpi .l{font-size:.8rem;color:var(--muted)} .kpi .v{font-size:1.6rem;font-weight:700;margin:4px 0} .kpi .d{font-size:.78rem;color:#059669}
+  .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;margin-top:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .alert{border-radius:10px;padding:12px 14px;margin:8px 0;font-size:.92rem;line-height:1.5}
+  .alert.err{background:#fef2f2;color:#991b1b}.alert.info{background:#eff6ff;color:#1e40af}.alert.ok{background:#f0fdf4;color:#166534}.alert.warn{background:#fffbeb;color:#92400e}
+  .drop{border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;background:#fafbff;cursor:pointer}
+  .drop.over{border-color:var(--accent);background:#eef2ff}
+  .drop small{display:block;color:var(--muted);margin-top:4px}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+  th{background:#f9fafb;cursor:pointer;user-select:none}
+  .pos{color:#059669}.neg{color:#dc2626}
+  button.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:.85rem}
+  button.btn:hover{background:#f3f4f6}
+  .note{font-size:.78rem;color:var(--muted);line-height:1.5}
+  @media (max-width:900px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}.kpis,.grid2{grid-template-columns:1fr}main{padding:20px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <h2>⚙️ Live Data Configuration</h2>
+  <label>💵 USD/TWD Exchange Rate</label><input type="number" id="usd_twd" step="0.1">
+  <label>💴 JPY/TWD Exchange Rate</label><input type="number" id="jpy_twd" step="0.01">
+
+  <details open><summary>🏦 Flexible Cash & Defensive Policies</summary>
+    <label>Flexible Cash (TWD)</label><input type="number" id="cash_twd" step="1000">
+    <label>Flexible Cash (USD)</label><input type="number" id="cash_usd" step="500">
+    <label>Flexible Cash (JPY)</label><input type="number" id="cash_jpy" step="10000">
+    <label>Investment-Linked Policy (USD Value)</label><input type="number" id="ins_usd" step="500">
+    <label>Investment-Linked Policy A (TWD)</label><input type="number" id="ins_twd_a" step="1000">
+    <label>Investment-Linked Policy B (TWD)</label><input type="number" id="ins_twd_b" step="1000">
+  </details>
+  <details><summary>🔱 Bonds, Gold & Alternatives</summary>
+    <label>US / Corporate Bonds Total (USD)</label><input type="number" id="bond_usd" step="500">
+    <label>Physical Gold Value (TWD)</label><input type="number" id="gold_physical" step="1000">
+    <label>Gold Fund Value (TWD)</label><input type="number" id="gold_fund" step="1000">
+    <label>Private Equity / Fund Value (TWD)</label><input type="number" id="private_fund" step="5000">
+  </details>
+  <details><summary>⏳ Liquidity Assumption</summary>
+    <label>Monthly Burn (TWD)</label><input type="number" id="monthly_burn" step="1000">
+  </details>
+
+  <h2>⚠️ Dynamic Cross-Sector Stress Test</h2>
+  <label>US Equities Market Drawdown <span class="rangeval" id="vti_v"></span></label>
+  <input type="range" id="vti_drop" min="0" max="60" step="5">
+  <label>TWD Appreciation / USD Depreciation <span class="rangeval" id="fx_v"></span></label>
+  <input type="range" id="usd_twd_drop" min="0" max="15" step="1">
+
+  <div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="resetBtn">Reset to sample values</button>
+  </div>
+  <p class="note" style="margin-top:14px">🔒 Everything runs in your browser. Numbers you type are saved only in this browser (localStorage); uploaded CSVs never leave your device.</p>
+</aside>
+
+<main>
+  <h1>🛡️ Roman Empire: Automated Statement Asset Hub</h1>
+  <p class="sub">All data is processed locally in real time to ensure privacy.</p>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="macro">📊 Macro Asset Balance (Macro)</button>
+    <button class="tab" data-tab="micro">🔬 Securities Penetration (Micro)</button>
+  </div>
+
+  <section id="macro">
+    <h2>📊 Macro Defense Line Monitoring</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Current Total Assets (TWD)</div><div class="v" id="k_total"></div><div class="d">Includes Stress Test</div></div>
+      <div class="kpi"><div class="l">Defense / Offense Ratio</div><div class="v" id="k_ratio"></div><div class="d">Target: 70% / 30%</div></div>
+      <div class="kpi"><div class="l">USD Asset Exposure</div><div class="v" id="k_usd"></div><div class="d">FX Sensitivity Zone</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div id="pie" style="height:460px"></div></div>
+      <div class="card">
+        <h3>🛡️ Risk Defense & Rebalancing Rules</h3>
+        <div id="rule"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+        <div id="runway" class="alert info"></div>
+        <div id="eqnote" class="alert warn" style="display:none">Equity values come from the brokerage CSVs in the Micro tab. Upload them (or load the sample statements) to include TW/US equities in the totals.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="micro" style="display:none">
+    <h2>📥 Step 1: Import Raw Brokerage Statements</h2>
+    <div class="grid2" style="grid-template-columns:1fr 1fr;margin-top:0">
+      <label class="drop" id="drop_tw"><input type="file" accept=".csv" id="tw_file" hidden>📂 Drag & drop <b>'TW Equities – Unrealized Summary'</b> CSV<small id="tw_name">Columns: 股票名稱, 現值, 付出成本, 報酬率 · Big5 or UTF-8</small></label>
+      <label class="drop" id="drop_us"><input type="file" accept=".csv" id="us_file" hidden>📂 Drag & drop <b>'US Equities – Sub-brokerage Holdings'</b> CSV<small id="us_name">Columns: 代號, 股票名稱, 現值, 庫存成本, 報酬率 · Big5 or UTF-8</small></label>
+    </div>
+    <div style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="sampleBtn">Load sample statements (demo)</button>
+      <button class="btn" id="clearBtn">Clear statements</button>
+    </div>
+    <div id="microWarn"></div>
+    <div id="microEmpty" class="alert info">👆 Upload 'TW Equities' or 'US Sub-brokerage' CSV statements above to parse holdings and P&amp;L.</div>
+    <div id="microBody" style="display:none">
+      <h2>🗺️ Holdings Firepower Treemap</h2>
+      <div class="card"><div id="tree" style="height:520px"></div></div>
+      <h2>📋 Consolidated Brokerage Holdings</h2>
+      <div class="card" style="overflow-x:auto"><table id="tbl"></table></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+// ---------- Defaults (sample values; replace with your own in the sidebar) ----------
+const DEFAULTS = {
+  usd_twd: 32.45, jpy_twd: 0.21,
+  cash_twd: 400000, cash_usd: 15000, cash_jpy: 200000,
+  ins_usd: 12000, ins_twd_a: 300000, ins_twd_b: 600000,
+  bond_usd: 25000, gold_physical: 100000, gold_fund: 40000, private_fund: 300000,
+  monthly_burn: 55555, vti_drop: 0, usd_twd_drop: 0
+};
+const STORE_KEY = 'asset-tracker-inputs-v1';
+const state = {tw: null, us: null}; // parsed raw rows
+
+function loadInputs(){
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch(e) {}
+  for (const k in DEFAULTS) document.getElementById(k).value = (k in saved) ? saved[k] : DEFAULTS[k];
+}
+function saveInputs(){
+  const o = {}; for (const k in DEFAULTS) o[k] = num(k);
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch(e) {}
+}
+const num = id => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : 0; };
+const fmt0 = v => Math.round(v).toLocaleString('en-US');
+
+// ---------- Data cleaning (port of clean_currency_str) ----------
+function cleanCurrency(val){
+  if (val === undefined || val === null) return 0;
+  const s = String(val).replace(/,/g,'').replace(/"/g,'').replace(/%/g,'').trim();
+  if (s === '') return 0;
+  const v = Number(s);
+  return isFinite(v) ? v : 0;
+}
+
+// ---------- CSV parsing (quote-aware) ----------
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/, '');
+  const rows = []; let row = [], field = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){
+      if (c === '"'){ if (text[i+1] === '"'){ field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ','){ row.push(field); field=''; }
+    else if (c === '\n' || c === '\r'){
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(field); field=''; if (row.some(x => x !== '')) rows.push(row); row = [];
+    } else field += c;
+  }
+  row.push(field); if (row.some(x => x !== '')) rows.push(row);
+  if (!rows.length) return [];
+  const head = rows[0].map(h => h.trim());
+  return rows.slice(1).map(r => Object.fromEntries(head.map((h,i) => [h, r[i] ?? ''])));
+}
+// Original tries Big5 first then UTF-8; in the browser we try strict UTF-8 first, then fall back to Big5.
+async function readCSVFile(file){
+  const buf = await file.arrayBuffer();
+  let text;
+  try { text = new TextDecoder('utf-8', {fatal:true}).decode(buf); }
+  catch(e){ text = new TextDecoder('big5').decode(buf); }
+  return parseCSV(text);
+}
+
+// ---------- Micro: statement parsing ----------
+function buildMicro(rate){
+  const out = []; const warns = [];
+  let tw = 0, us = 0;
+  const strip = s => String(s ?? '').replace(/"/g,'');
+  if (state.tw){
+    if (state.tw.length && '股票名稱' in state.tw[0] && '現值' in state.tw[0]){
+      for (const r of state.tw){
+        const mv = cleanCurrency(r['現值']);
+        out.push({sec: strip(r['股票名稱']), mkt: 'TW Equities (TWD)', mv, cost: cleanCurrency(r['付出成本']), ret: cleanCurrency(r['報酬率'])});
+        tw += mv;
+      }
+    } else warns.push("TW equities CSV missing expected columns ('股票名稱', '現值').");
+  }
+  if (state.us){
+    if (state.us.length && '代號' in state.us[0] && '現值' in state.us[0]){
+      for (const r of state.us){
+        const mv = cleanCurrency(r['現值']) * rate;
+        out.push({sec: `${strip(r['代號'])} (${strip(r['股票名稱'])})`, mkt: 'US Sub-brokerage (USD)', mv, cost: cleanCurrency(r['庫存成本']) * rate, ret: cleanCurrency(r['報酬率'])});
+        us += mv;
+      }
+    } else warns.push("US equities CSV missing expected columns ('代號', '現值').");
+  }
+  out.forEach(r => r.pnl = r.mv - r.cost);
+  return {rows: out, tw, us, warns};
+}
+
+// ---------- Render ----------
+let sortKey = 'mv', sortDir = -1;
+function render(){
+  const R = {}; for (const k in DEFAULTS) R[k] = num(k);
+  document.getElementById('vti_v').textContent = R.vti_drop + '%';
+  document.getElementById('fx_v').textContent = R.usd_twd_drop + '%';
+  saveInputs();
+
+  const micro = buildMicro(R.usd_twd);
+  const fx = 1 - R.usd_twd_drop/100, eq = 1 - R.vti_drop/100;
+
+  const cashTotal = R.cash_twd + R.cash_usd*R.usd_twd + R.cash_jpy*R.jpy_twd;
+  const insTotal = R.ins_usd*R.usd_twd + R.ins_twd_a + R.ins_twd_b;
+  const bondTotal = R.bond_usd*R.usd_twd;
+  const goldTotal = R.gold_physical + R.gold_fund;
+
+  const classes = [
+    ['Flexible Cash (Defense)', cashTotal, R.cash_twd + R.cash_usd*R.usd_twd*fx + R.cash_jpy*R.jpy_twd, 'Defense'],
+    ['Defensive Policies (Defense)', insTotal, R.ins_usd*R.usd_twd*fx + R.ins_twd_a + R.ins_twd_b, 'Defense'],
+    ['Bonds (Defense)', bondTotal, bondTotal*fx, 'Defense'],
+    ['Gold Hedge (Defense)', goldTotal, goldTotal, 'Defense'],
+    ['TW Equities (Offense)', micro.tw, micro.tw, 'Offense'],
+    ['US Equities (Offense)', micro.us, micro.us*eq*fx, 'Offense'],
+    ['Private Funds (Offense)', R.private_fund, R.private_fund, 'Offense'],
+  ];
+  const total = classes.reduce((s,c) => s + c[2], 0);
+  const def = classes.filter(c => c[3]==='Defense').reduce((s,c) => s + c[2], 0);
+  const off = total - def;
+  const defR = total > 0 ? def/total : 0, offR = total > 0 ? off/total : 0;
+  const unstressed = classes.reduce((s,c) => s + c[1], 0);
+  const usdAssets = R.cash_usd*R.usd_twd + R.ins_usd*R.usd_twd + bondTotal + micro.us;
+  const usdPct = unstressed > 0 ? usdAssets/unstressed : 0;
+
+  document.getElementById('k_total').textContent = '$' + fmt0(total);
+  document.getElementById('k_ratio').textContent = `${(defR*100).toFixed(1)}% / ${(offR*100).toFixed(1)}%`;
+  document.getElementById('k_usd').textContent = (usdPct*100).toFixed(1) + '%';
+
+  const pieData = classes.filter(c => c[2] > 0);
+  Plotly.react('pie', [{
+    type:'pie', hole:.4, labels: pieData.map(c=>c[0]), values: pieData.map(c=>c[2]),
+    marker:{colors: pieData.map(c => c[3]==='Defense' ? '#4D96FF' : '#FF6B6B'), line:{color:'#fff', width:2}},
+    textposition:'inside', textinfo:'percent+label', sort:false,
+    hovertemplate:'%{label}<br>TWD %{value:,.0f}<br>%{percent}<extra></extra>'
+  }], {title:{text:'Asset Allocation Breakdown (Linked to Market & FX Sliders)', font:{size:14}}, margin:{t:50,l:10,r:10,b:10}, showlegend:false}, {responsive:true, displayModeBar:false});
+
+  const rule = document.getElementById('rule');
+  if (offR > 0.4) rule.innerHTML = '<div class="alert err">🚨 Alert: Offensive assets exceeded the 40% ceiling. Consider pausing equity additions.</div>';
+  else if (offR < 0.2) rule.innerHTML = '<div class="alert info">💡 Notice: Offensive allocation fell below the 20% floor. Consider accelerating DCA.</div>';
+  else rule.innerHTML = '<div class="alert ok">✅ Status Healthy: Defensive core remains anchored near 70%.</div>';
+
+  const runway = R.monthly_burn > 0 ? cashTotal / R.monthly_burn : 0;
+  document.getElementById('runway').innerHTML = `<b>⏳ Liquidity Runway Assessment:</b><br>Total available flexible cash is <b>$${fmt0(cashTotal)} TWD</b>, supporting your US equity deployment plan for up to <b>${runway.toFixed(1)} months</b>.`;
+  document.getElementById('eqnote').style.display = micro.rows.length ? 'none' : 'block';
+
+  // Micro
+  document.getElementById('microWarn').innerHTML = micro.warns.map(w => `<div class="alert warn">${w}</div>`).join('');
+  const has = micro.rows.length > 0;
+  document.getElementById('microEmpty').style.display = has ? 'none' : 'block';
+  document.getElementById('microBody').style.display = has ? 'block' : 'none';
+  if (has) renderMicro(micro.rows);
+}
+
+function renderMicro(rows){
+  // Treemap: All Securities -> Market -> Security; color = return (%), parents = value-weighted average
+  const ids = ['root'], labels = ['All Securities'], parents = [''], values = [0], colors = [0];
+  const markets = [...new Set(rows.map(r => r.mkt))];
+  let rootW = 0;
+  for (const m of markets){
+    const rs = rows.filter(r => r.mkt === m);
+    const v = rs.reduce((s,r) => s + Math.max(r.mv,0), 0);
+    const w = v > 0 ? rs.reduce((s,r) => s + Math.max(r.mv,0)*r.ret, 0)/v : 0;
+    ids.push('m:'+m); labels.push(m); parents.push('root'); values.push(v); colors.push(w);
+    values[0] += v; rootW += w*v;
+    rs.forEach((r,i) => { ids.push(`s:${m}:${i}`); labels.push(r.sec); parents.push('m:'+m); values.push(Math.max(r.mv,0)); colors.push(r.ret); });
+  }
+  colors[0] = values[0] > 0 ? rootW/values[0] : 0;
+  const lim = Math.max(1, ...colors.map(Math.abs));
+  Plotly.react('tree', [{
+    type:'treemap', ids, labels, parents, values, branchvalues:'total',
+    marker:{colors, colorscale:[[0,'#a50026'],[0.1,'#d73027'],[0.2,'#f46d43'],[0.3,'#fdae61'],[0.4,'#fee08b'],[0.5,'#ffffbf'],[0.6,'#d9ef8b'],[0.7,'#a6d96a'],[0.8,'#66bd63'],[0.9,'#1a9850'],[1,'#006837']], cmid:0, cmin:-lim, cmax:lim, colorbar:{title:'Return (%)'}},
+    textinfo:'label+value+percent parent', texttemplate:'%{label}<br>%{value:,.0f}<br>%{percentParent:.1%}',
+    hovertemplate:'%{label}<br>Market value: TWD %{value:,.0f}<br>Return: %{color:+.2f}%<extra></extra>'
+  }], {title:{text:'Area = Market Value (TWD) | Color = Unrealized Return (%)', font:{size:14}}, margin:{t:50,l:10,r:10,b:10}}, {responsive:true, displayModeBar:false});
+
+  const cols = [['sec','Security'],['mkt','Market'],['mv','Market Value (TWD)'],['cost','Cost Basis (TWD)'],['ret','Return (%)'],['pnl','Unrealized P&L (TWD)']];
+  const sorted = [...rows].sort((a,b) => {
+    const x = a[sortKey], y = b[sortKey];
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir;
+  });
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const tbl = document.getElementById('tbl');
+  tbl.innerHTML = '<thead><tr>' + cols.map(([k,l]) => `<th data-k="${k}">${l}${k===sortKey ? (sortDir>0?' ▲':' ▼') : ''}</th>`).join('') + '</tr></thead><tbody>' +
+    sorted.map(r => `<tr><td>${esc(r.sec)}</td><td>${esc(r.mkt)}</td><td>${fmt0(r.mv)}</td><td>${fmt0(r.cost)}</td>` +
+      `<td class="${r.ret>=0?'pos':'neg'}">${(r.ret>=0?'+':'')}${r.ret.toFixed(2)}%</td><td class="${r.pnl>=0?'pos':'neg'}">${fmt0(r.pnl)}</td></tr>`).join('') + '</tbody>';
+  tbl.querySelectorAll('th').forEach(th => th.onclick = () => {
+    const k = th.dataset.k; if (k === sortKey) sortDir *= -1; else { sortKey = k; sortDir = (k==='sec'||k==='mkt') ? 1 : -1; } render();
+  });
+}
+
+// ---------- Wiring ----------
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
+  document.getElementById('macro').style.display = b.dataset.tab === 'macro' ? 'block' : 'none';
+  document.getElementById('micro').style.display = b.dataset.tab === 'micro' ? 'block' : 'none';
+  window.dispatchEvent(new Event('resize'));
+});
+for (const k in DEFAULTS) document.getElementById(k).addEventListener('input', render);
+document.getElementById('resetBtn').onclick = () => { try{localStorage.removeItem(STORE_KEY);}catch(e){} loadInputs(); render(); };
+
+function wireDrop(kind){
+  const drop = document.getElementById('drop_'+kind), input = document.getElementById(kind+'_file');
+  const take = async f => { if (!f) return; state[kind] = await readCSVFile(f); document.getElementById(kind+'_name').textContent = '✅ ' + f.name + ` (${state[kind].length} rows)`; render(); };
+  input.onchange = () => take(input.files[0]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); };
+}
+wireDrop('tw'); wireDrop('us');
+
+document.getElementById('sampleBtn').onclick = () => {
+  state.tw = parseCSV(`股票名稱,現值,付出成本,報酬率
+台積電,"520,000","380,000",36.84%
+0050 元大台灣50,"210,000","185,000",13.51%
+聯發科,"96,000","104,000",-7.69%
+00878 國泰永續高股息,"150,000","142,000",5.63%`);
+  state.us = parseCSV(`代號,股票名稱,現值,庫存成本,報酬率
+VTI,Vanguard Total Stock Market ETF,"18,500","15,200",21.71%
+QQQ,Invesco QQQ Trust,"9,800","8,900",10.11%
+NVDA,NVIDIA,"6,400","3,100",106.45%
+TLT,iShares 20+ Year Treasury,"4,200","5,000",-16.00%`);
+  document.getElementById('tw_name').textContent = '✅ sample TW statement (demo data)';
+  document.getElementById('us_name').textContent = '✅ sample US statement (demo data)';
+  render();
+};
+document.getElementById('clearBtn').onclick = () => {
+  state.tw = state.us = null;
+  document.getElementById('tw_name').textContent = 'Columns: 股票名稱, 現值, 付出成本, 報酬率 · Big5 or UTF-8';
+  document.getElementById('us_name').textContent = 'Columns: 代號, 股票名稱, 現值, 庫存成本, 報酬率 · Big5 or UTF-8';
+  document.getElementById('tw_file').value = document.getElementById('us_file').value = '';
+  render();
+};
+
+loadInputs(); render();
+</script>
+</body>
+</html>
